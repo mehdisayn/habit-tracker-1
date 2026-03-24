@@ -1,98 +1,119 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
+import { router } from 'expo-router';
 
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Link } from 'expo-router';
+import { DateStrip } from '@/components/habits/date-strip';
+import { EmptyStateCard } from '@/components/habits/empty-state-card';
+import { HabitCard } from '@/components/habits/habit-card';
+import { PrimaryButton } from '@/components/habits/primary-button';
+import { SectionHeader } from '@/components/habits/section-header';
+import { habitTheme } from '@/constants/habit-theme';
+import { useHabitData } from '@/hooks/use-habit-data';
+import { formatLongDate, getTodayDateKey } from '@/lib/date';
 
 export default function HomeScreen() {
-  return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
+  const { habits, isLoading, isSaving, toggleHabitCompletion } = useHabitData();
+  const completedCount = habits.filter((habit) => habit.completedToday).length;
+  const todayLabel = formatLongDate(getTodayDateKey());
 
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+  return (
+    <ScrollView
+      contentInsetAdjustmentBehavior="automatic"
+      contentContainerStyle={{
+        padding: habitTheme.spacing.lg,
+        paddingBottom: 140,
+        gap: habitTheme.spacing.lg,
+      }}
+      style={{ flex: 1, backgroundColor: habitTheme.colors.background }}>
+      <View
+        style={{
+          borderRadius: 34,
+          borderCurve: 'continuous',
+          backgroundColor: habitTheme.colors.tabBar,
+          padding: habitTheme.spacing.xl,
+          gap: habitTheme.spacing.lg,
+          boxShadow: habitTheme.shadow.soft,
+        }}>
+        <View style={{ gap: 8 }}>
+          <Text
+            selectable
+            style={{
+              color: '#C8D4CB',
+              fontFamily: habitTheme.fonts.body,
+              fontSize: 15,
+              fontWeight: '600',
+            }}>
+            {todayLabel}
+          </Text>
+          <Text
+            selectable
+            style={{
+              color: habitTheme.colors.surface,
+              fontFamily: habitTheme.fonts.display,
+              fontSize: 46,
+              lineHeight: 48,
+              fontWeight: '900',
+              letterSpacing: -2.2,
+            }}>
+            GO FOR{'\n'}
+            <Text style={{ color: habitTheme.colors.accent }}>BETTER{'\n'}HABITS</Text>
+          </Text>
+        </View>
+
+        <View
+          style={{
+            alignSelf: 'flex-start',
+            borderRadius: habitTheme.radius.pill,
+            borderCurve: 'continuous',
+            backgroundColor: habitTheme.colors.surface,
+            paddingHorizontal: 18,
+            paddingVertical: 12,
+          }}>
+          <Text
+            selectable
+            style={{
+              color: habitTheme.colors.text,
+              fontFamily: habitTheme.fonts.display,
+              fontSize: 18,
+              fontWeight: '800',
+              letterSpacing: -0.4,
+            }}>
+            {completedCount}/{habits.length || 0} habits done today
+          </Text>
+        </View>
+      </View>
+
+      <DateStrip />
+
+      <SectionHeader
+        title="Today"
+        subtitle="One tap keeps your routine moving. Long-press or use edit on a card to adjust it."
+      />
+
+      {isLoading ? (
+        <View style={{ paddingVertical: 40, alignItems: 'center' }}>
+          <ActivityIndicator color={habitTheme.colors.accentStrong} size="large" />
+        </View>
+      ) : habits.length === 0 ? (
+        <EmptyStateCard
+          title="Start with one gentle habit"
+          description="Create your first daily habit and keep the list intentionally small. The app will save everything locally on this device."
+        />
+      ) : (
+        habits.map((habit) => (
+          <HabitCard
+            key={habit.id}
+            habit={habit}
+            onToggle={() => toggleHabitCompletion(habit.id)}
+            onEdit={() => router.push({ pathname: '/habit-modal', params: { habitId: habit.id } })}
+          />
+        ))
+      )}
+
+      <PrimaryButton
+        label={isSaving ? 'Saving...' : '+ New habit'}
+        loading={isSaving}
+        onPress={() => router.push('/habit-modal')}
+      />
+    </ScrollView>
   );
 }
-
-const styles = StyleSheet.create({
-  titleContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  stepContainer: {
-    gap: 8,
-    marginBottom: 8,
-  },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
-  },
-});
