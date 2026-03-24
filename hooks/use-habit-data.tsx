@@ -22,13 +22,15 @@ import type { Habit, HabitDraft, HabitWithTodayState, StatsSnapshot } from '@/ty
 type HabitDataContextValue = {
   habits: HabitWithTodayState[];
   stats: StatsSnapshot;
+  dataVersion: number;
   isLoading: boolean;
   isSaving: boolean;
   createHabit: (draft: HabitDraft) => Promise<void>;
   updateHabit: (habitId: number, draft: HabitDraft) => Promise<void>;
   archiveHabit: (habitId: number) => Promise<void>;
-  toggleHabitCompletion: (habitId: number) => Promise<void>;
+  toggleHabitCompletion: (habitId: number, dateKey?: string) => Promise<void>;
   getHabitById: (habitId: number) => Promise<Habit | null>;
+  getHabitsForDate: (dateKey: string) => Promise<HabitWithTodayState[]>;
   refresh: () => Promise<void>;
 };
 
@@ -50,6 +52,7 @@ export function HabitDataProvider({ children }: { children: ReactNode }) {
   const db = useSQLiteContext();
   const [habits, setHabits] = useState<HabitWithTodayState[]>([]);
   const [stats, setStats] = useState<StatsSnapshot>(emptyStats);
+  const [dataVersion, setDataVersion] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -62,6 +65,7 @@ export function HabitDataProvider({ children }: { children: ReactNode }) {
     startTransition(() => {
       setHabits(nextHabits);
       setStats(nextStats);
+      setDataVersion((currentValue) => currentValue + 1);
       setIsLoading(false);
     });
   }
@@ -86,16 +90,18 @@ export function HabitDataProvider({ children }: { children: ReactNode }) {
       value={{
         habits,
         stats,
+        dataVersion,
         isLoading,
         isSaving,
         createHabit: async (draft) => runMutation(() => createHabit(db, draft)),
         updateHabit: async (habitId, draft) => runMutation(() => updateHabit(db, habitId, draft)),
         archiveHabit: async (habitId) => runMutation(() => archiveHabit(db, habitId)),
-        toggleHabitCompletion: async (habitId) =>
+        toggleHabitCompletion: async (habitId, dateKey) =>
           runMutation(async () => {
-            await toggleHabitCompletion(db, habitId);
+            await toggleHabitCompletion(db, habitId, dateKey);
           }),
         getHabitById: async (habitId) => getHabitById(db, habitId),
+        getHabitsForDate: async (dateKey) => listHabitsWithTodayState(db, dateKey),
         refresh: async () => loadSnapshot(),
       }}>
       {children}

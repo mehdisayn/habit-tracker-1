@@ -1,4 +1,4 @@
-import { Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 
 import { habitTheme, heatMapColors } from '@/constants/habit-theme';
 import { formatMonthLabel } from '@/lib/date';
@@ -24,6 +24,8 @@ function getIntensityLevel(intensity: number) {
 }
 
 export function HeatMap({ entries }: { entries: DailyConsistency[] }) {
+  const cellSize = 14;
+  const cellGap = 6;
   const weeks: DailyConsistency[][] = [];
 
   for (let index = 0; index < entries.length; index += 7) {
@@ -71,41 +73,64 @@ export function HeatMap({ entries }: { entries: DailyConsistency[] }) {
         </View>
       </View>
 
-      <View
-        style={{
-          flexDirection: 'row',
-          gap: 8,
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={{
+          flexGrow: 1,
+          alignItems: 'center',
+          justifyContent: 'center',
         }}>
-        {weeks.map((week, index) => {
-          const labelDateKey = week[0]?.dateKey;
-          const monthLabel = labelDateKey ? formatMonthLabel(labelDateKey) : '';
+        <View style={{ gap: 8, alignItems: 'center' }}>
+          <View
+            style={{
+              width: weeks.length * cellSize + Math.max(weeks.length - 1, 0) * cellGap,
+              flexDirection: 'row',
+              justifyContent: 'space-between',
+            }}>
+            <Text
+              style={{
+                color: habitTheme.colors.textMuted,
+                fontFamily: habitTheme.fonts.body,
+                fontSize: 10,
+                fontWeight: '700',
+              }}>
+              {entries[0] ? formatMonthLabel(entries[0].dateKey) : ''}
+            </Text>
+            <Text
+              style={{
+                color: habitTheme.colors.textMuted,
+                fontFamily: habitTheme.fonts.body,
+                fontSize: 10,
+                fontWeight: '700',
+              }}>
+              {entries.length > 0 ? formatMonthLabel(entries[entries.length - 1]!.dateKey) : ''}
+            </Text>
+          </View>
 
-          return (
-            <View key={`${labelDateKey}-${index}`} style={{ gap: 6, alignItems: 'center' }}>
-              <Text
-                style={{
-                  color: habitTheme.colors.textMuted,
-                  fontFamily: habitTheme.fonts.body,
-                  fontSize: 10,
-                  fontWeight: '700',
-                }}>
-                {index % 2 === 0 ? monthLabel : ' '}
-              </Text>
-              {week.map((entry) => (
-                <View
-                  key={entry.dateKey}
-                  style={{
-                    width: 16,
-                    height: 16,
-                    borderRadius: 5,
-                    backgroundColor: heatMapColors[getIntensityLevel(entry.intensity)],
-                  }}
-                />
-              ))}
-            </View>
-          );
-        })}
-      </View>
+          <View style={{ flexDirection: 'row', gap: cellGap, alignSelf: 'center' }}>
+            {weeks.map((week, index) => {
+              const labelDateKey = week[0]?.dateKey;
+
+              return (
+                <View key={`${labelDateKey}-${index}`} style={{ gap: cellGap, alignItems: 'center' }}>
+                  {week.map((entry) => (
+                    <View
+                      key={entry.dateKey}
+                      style={{
+                        width: cellSize,
+                        height: cellSize,
+                        borderRadius: 4,
+                        backgroundColor: heatMapColors[getIntensityLevel(entry.intensity)],
+                      }}
+                    />
+                  ))}
+                </View>
+              );
+            })}
+          </View>
+        </View>
+      </ScrollView>
 
       <View
         style={{

@@ -1,5 +1,7 @@
-import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
 import { router } from 'expo-router';
+import Animated, { FadeInUp, LinearTransition } from 'react-native-reanimated';
 
 import { DateStrip } from '@/components/habits/date-strip';
 import { EmptyStateCard } from '@/components/habits/empty-state-card';
@@ -8,12 +10,79 @@ import { PrimaryButton } from '@/components/habits/primary-button';
 import { SectionHeader } from '@/components/habits/section-header';
 import { habitTheme } from '@/constants/habit-theme';
 import { useHabitData } from '@/hooks/use-habit-data';
-import { formatLongDate, getTodayDateKey } from '@/lib/date';
+import { addDays, formatLongDate, getTodayDateKey, toDateKey } from '@/lib/date';
+import type { HabitWithTodayState } from '@/types/habits';
 
 export default function HomeScreen() {
-  const { habits, isLoading, isSaving, toggleHabitCompletion } = useHabitData();
-  const completedCount = habits.filter((habit) => habit.completedToday).length;
-  const todayLabel = formatLongDate(getTodayDateKey());
+  const {
+    habits,
+    dataVersion,
+    getHabitsForDate,
+    isLoading,
+    isSaving,
+    toggleHabitCompletion,
+  } = useHabitData();
+  const todayDateKey = getTodayDateKey();
+  const [selectedDateKey, setSelectedDateKey] = useState(todayDateKey);
+  const [visibleHabits, setVisibleHabits] = useState<HabitWithTodayState[]>([]);
+  const [filterMode, setFilterMode] = useState<'all' | 'done' | 'todo'>('all');
+
+  useEffect(() => {
+    let isMounted = true;
+
+    async function loadHabitsForDate() {
+      if (selectedDateKey === todayDateKey) {
+        setVisibleHabits(habits);
+        return;
+      }
+
+      const nextHabits = await getHabitsForDate(selectedDateKey);
+      if (isMounted) {
+        setVisibleHabits(nextHabits);
+      }
+    }
+
+    void loadHabitsForDate();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [dataVersion, getHabitsForDate, habits, selectedDateKey, todayDateKey]);
+
+  const completedCount = visibleHabits.filter((habit) => habit.completedToday).length;
+  const filteredHabits = useMemo(() => {
+    if (filterMode === 'done') {
+      return visibleHabits.filter((habit) => habit.completedToday);
+    }
+
+    if (filterMode === 'todo') {
+      return visibleHabits.filter((habit) => !habit.completedToday);
+    }
+
+    return visibleHabits;
+  }, [filterMode, visibleHabits]);
+  const selectedDateLabel =
+    selectedDateKey === todayDateKey ? 'Today' : formatLongDate(selectedDateKey);
+  const progressLabel =
+    filterMode === 'all'
+      ? `${completedCount}/${visibleHabits.length || 0} habits done`
+      : filterMode === 'done'
+        ? `${completedCount} completed`
+        : `${Math.max(visibleHabits.length - completedCount, 0)} left`;
+
+  function cycleFilter() {
+    setFilterMode((currentValue) => {
+      if (currentValue === 'all') {
+        return 'done';
+      }
+
+      if (currentValue === 'done') {
+        return 'todo';
+      }
+
+      return 'all';
+    });
+  }
 
   return (
     <ScrollView
@@ -42,7 +111,7 @@ export default function HomeScreen() {
               fontSize: 15,
               fontWeight: '600',
             }}>
-            {todayLabel}
+            {selectedDateLabel}
           </Text>
           <Text
             selectable
@@ -61,52 +130,97 @@ export default function HomeScreen() {
 
         <View
           style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 10,
             alignSelf: 'flex-start',
-            borderRadius: habitTheme.radius.pill,
-            borderCurve: 'continuous',
-            backgroundColor: habitTheme.colors.surface,
-            paddingHorizontal: 18,
-            paddingVertical: 12,
           }}>
-          <Text
-            selectable
-            style={{
-              color: habitTheme.colors.text,
-              fontFamily: habitTheme.fonts.display,
-              fontSize: 18,
-              fontWeight: '800',
-              letterSpacing: -0.4,
-            }}>
-            {completedCount}/{habits.length || 0} habits done today
-          </Text>
+          <Pressable
+            onPress={cycleFilter}
+            style={({ pressed }) => ({
+              borderRadius: habitTheme.radius.pill,
+              borderCurve: 'continuous',
+              backgroundColor: habitTheme.colors.surface,
+              paddingHorizontal: 18,
+              paddingVertical: 12,
+              opacity: pressed ? 0.9 : 1,
+            })}>
+            <Text
+              selectable
+              style={{
+                color: habitTheme.colors.text,
+                fontFamily: habitTheme.fonts.display,
+                fontSize: 18,
+                fontWeight: '800',
+                letterSpacing: -0.4,
+              }}>
+              {progressLabel}
+            </Text>
+          </Pressable>
+
+          <Pressable
+            onPress={() => router.push('/habit-modal')}
+            style={({ pressed }) => ({
+              width: 48,
+              height: 48,
+              borderRadius: 18,
+              borderCurve: 'continuous',
+              backgroundColor: habitTheme.colors.accent,
+              alignItems: 'center',
+              justifyContent: 'center',
+              opacity: pressed ? 0.9 : 1,
+            })}>
+            <Text
+              style={{
+                color: habitTheme.colors.surface,
+                fontSize: 28,
+                lineHeight: 28,
+                fontWeight: '700',
+              }}>
+              +
+            </Text>
+          </Pressable>
         </View>
       </View>
 
-      <DateStrip />
+      <DateStrip
+        centerDateKey={selectedDateKey}
+        onSelectDate={setSelectedDateKey}
+        onShiftDate={(days) =>
+          setSelectedDateKey((currentValue) => toDateKey(addDays(new Date(`${currentValue}T00:00:00`), days)))
+        }
+      />
 
       <SectionHeader
         title="Today"
-        subtitle="One tap keeps your routine moving. Long-press or use edit on a card to adjust it."
+        subtitle="Tap the progress chip to cycle between all, completed, and remaining habits."
       />
 
       {isLoading ? (
         <View style={{ paddingVertical: 40, alignItems: 'center' }}>
           <ActivityIndicator color={habitTheme.colors.accentStrong} size="large" />
         </View>
-      ) : habits.length === 0 ? (
+      ) : visibleHabits.length === 0 ? (
         <EmptyStateCard
           title="Start with one gentle habit"
           description="Create your first daily habit and keep the list intentionally small. The app will save everything locally on this device."
         />
+      ) : filteredHabits.length === 0 ? (
+        <EmptyStateCard
+          title="Nothing in this filter"
+          description="Change the progress chip above to switch between all, completed, and remaining habits."
+        />
       ) : (
-        habits.map((habit) => (
-          <HabitCard
-            key={habit.id}
-            habit={habit}
-            onToggle={() => toggleHabitCompletion(habit.id)}
-            onEdit={() => router.push({ pathname: '/habit-modal', params: { habitId: habit.id } })}
-          />
-        ))
+        <Animated.View entering={FadeInUp.duration(160)} layout={LinearTransition.duration(160)} style={{ gap: habitTheme.spacing.lg }}>
+          {filteredHabits.map((habit) => (
+            <HabitCard
+              key={habit.id}
+              habit={habit}
+              onToggle={() => toggleHabitCompletion(habit.id, selectedDateKey)}
+              onEdit={() => router.push({ pathname: '/habit-modal', params: { habitId: habit.id } })}
+            />
+          ))}
+        </Animated.View>
       )}
 
       <PrimaryButton
