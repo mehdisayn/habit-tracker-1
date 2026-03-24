@@ -15,7 +15,6 @@ import type { HabitWithTodayState } from '@/types/habits';
 
 export default function HomeScreen() {
   const {
-    habits,
     dataVersion,
     getHabitsForDate,
     isLoading,
@@ -28,16 +27,11 @@ export default function HomeScreen() {
   const [filterMode, setFilterMode] = useState<'all' | 'done' | 'todo'>('all');
 
   useEffect(() => {
-    let isMounted = true;
+    let isActive = true;
 
     async function loadHabitsForDate() {
-      if (selectedDateKey === todayDateKey) {
-        setVisibleHabits(habits);
-        return;
-      }
-
       const nextHabits = await getHabitsForDate(selectedDateKey);
-      if (isMounted) {
+      if (isActive) {
         setVisibleHabits(nextHabits);
       }
     }
@@ -45,9 +39,9 @@ export default function HomeScreen() {
     void loadHabitsForDate();
 
     return () => {
-      isMounted = false;
+      isActive = false;
     };
-  }, [dataVersion, getHabitsForDate, habits, selectedDateKey, todayDateKey]);
+  }, [dataVersion, getHabitsForDate, selectedDateKey]);
 
   const completedCount = visibleHabits.filter((habit) => habit.completedToday).length;
   const filteredHabits = useMemo(() => {
@@ -82,6 +76,12 @@ export default function HomeScreen() {
 
       return 'all';
     });
+  }
+
+  async function handleToggleHabit(habitId: number) {
+    await toggleHabitCompletion(habitId, selectedDateKey);
+    const nextHabits = await getHabitsForDate(selectedDateKey);
+    setVisibleHabits(nextHabits);
   }
 
   return (
@@ -184,10 +184,12 @@ export default function HomeScreen() {
       </View>
 
       <DateStrip
-        centerDateKey={selectedDateKey}
+        selectedDateKey={selectedDateKey}
         onSelectDate={setSelectedDateKey}
-        onShiftDate={(days) =>
-          setSelectedDateKey((currentValue) => toDateKey(addDays(new Date(`${currentValue}T00:00:00`), days)))
+        onShiftWeek={(weeks) =>
+          setSelectedDateKey((currentValue) =>
+            toDateKey(addDays(new Date(`${currentValue}T00:00:00`), weeks * 7))
+          )
         }
       />
 
@@ -216,7 +218,7 @@ export default function HomeScreen() {
             <HabitCard
               key={habit.id}
               habit={habit}
-              onToggle={() => toggleHabitCompletion(habit.id, selectedDateKey)}
+              onToggle={() => void handleToggleHabit(habit.id)}
               onEdit={() => router.push({ pathname: '/habit-modal', params: { habitId: habit.id } })}
             />
           ))}

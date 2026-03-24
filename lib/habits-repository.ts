@@ -64,8 +64,10 @@ export async function listHabitsWithTodayState(
         ON hc.habit_id = h.id
         AND hc.date_key = ?
       WHERE h.archived_at IS NULL
+        AND substr(h.created_at, 1, 10) = ?
       ORDER BY completed_today ASC, h.created_at DESC
     `,
+    dateKey,
     dateKey
   );
 
